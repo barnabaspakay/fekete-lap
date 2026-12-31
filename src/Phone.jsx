@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useClient } from './net/client.js';
 import { AnswerText, BlackCard, isQuestion, WhiteCard } from './cards.jsx';
+import { NAME_MAX } from './game/game.js';
 import { modeInfo, useModeTheme } from './modes.js';
 
 const store = {
@@ -122,7 +123,7 @@ export default function Phone() {
             id="name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            maxLength={20}
+            maxLength={NAME_MAX}
             autoComplete="nickname"
             placeholder="pl. Béla"
             autoFocus={!!room}
@@ -203,6 +204,21 @@ function Waiting({ done, total, label, send }) {
   );
 }
 
+// Trade the whole hand for new cards, once per game. Asks for a second tap, since it can't be undone.
+function SwapButton({ onSwap }) {
+  const [sure, setSure] = useState(false);
+  useEffect(() => {
+    if (!sure) return;
+    const t = setTimeout(() => setSure(false), 4000);
+    return () => clearTimeout(t);
+  }, [sure]);
+  return (
+    <button className="btn ghost" onClick={() => (sure ? onSwap() : setSure(true))}>
+      {sure ? 'Biztos? Csak egyszer cserélhetsz!' : 'Összes lapom cseréje (1×)'}
+    </button>
+  );
+}
+
 function Submit({ state, send, brand }) {
   const { black, me } = state;
   const [picked, setPicked] = useState([]); // hand indexes, in order
@@ -232,6 +248,14 @@ function Submit({ state, send, brand }) {
           <br />
           Válassz {black.pick} lapot abban a sorrendben, ahogy a mondatba kerülnek ({picked.length}/{black.pick}).
         </div>
+      )}
+      {me.canSwap && (
+        <SwapButton
+          onSwap={() => {
+            setPicked([]);
+            send({ type: 'swap' });
+          }}
+        />
       )}
       <div className="hand">
         {me.hand.map((text, i) => {

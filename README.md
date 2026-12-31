@@ -45,6 +45,7 @@ In "Ki a legvalószínűbb?" there are no hands: everyone votes for a player (th
 ## Rules (card games)
 
 - Each player has 10 white cards and draws back up to 10 after every round.
+- Once per game, each player can swap their whole hand for new cards, before submitting in a round.
 - When everyone has submitted, the TV shows the answers anonymously and everyone votes on their phone. Nobody can vote for their own answer.
 - The answer(s) with the most votes get 1 point each; tied answers all score. First to 7 points wins.
 - Works from 2 players. With fewer than 3 answers in a round, a random card from the deck joins the vote anonymously; if it wins, no one scores for it.
