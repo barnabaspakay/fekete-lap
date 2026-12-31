@@ -4,6 +4,7 @@
 export const HAND_SIZE = 10;
 export const TARGET_SCORE = 7;
 export const MIN_PLAYERS = 2;
+export const NAME_MAX = 21;
 // With fewer real answers than this, a random card from the deck joins the vote,
 // so a 2-player game still has a real choice (otherwise each can only vote for the other).
 export const RANDO_BELOW = 3;
@@ -36,7 +37,7 @@ export class Game {
     this.decks = decks;
     this.rng = rng;
     this.mode = 'classic';
-    this.players = new Map(); // id -> { id, name, score, hand, connected }
+    this.players = new Map(); // id -> { id, name, score, hand, swapped, connected }
     this.phase = 'lobby'; // lobby | submitting | voting | results | gameover
     this.round = null;
     this.roundNo = 0;
@@ -52,7 +53,7 @@ export class Game {
   // ---- players ----
 
   join(id, rawName) {
-    const name = String(rawName ?? '').trim().slice(0, 20);
+    const name = String(rawName ?? '').trim().slice(0, NAME_MAX);
     if (!name) throw new GameError('Adj meg egy nevet!');
     const taken = [...this.players.values()].find(
       (p) => p.id !== id && p.name.toLowerCase() === name.toLowerCase(),
@@ -63,7 +64,7 @@ export class Game {
       p.name = name;
       p.connected = true;
     } else {
-      p = { id, name, score: 0, hand: [], connected: true };
+      p = { id, name, score: 0, hand: [], swapped: false, connected: true };
       this.players.set(id, p);
       if (this.phase !== 'lobby') this.refill(p);
     }
@@ -137,6 +138,7 @@ export class Game {
       else {
         p.score = 0;
         p.hand = [];
+        p.swapped = false;
       }
     }
     this.round = null;
@@ -159,6 +161,7 @@ export class Game {
     for (const p of this.players.values()) {
       p.score = 0;
       p.hand = [];
+      p.swapped = false;
       this.refill(p);
     }
     this.newRound();
@@ -200,6 +203,24 @@ export class Game {
     p.hand = p.hand.filter((_, i) => !indexes.includes(i));
     this.round.submissions.set(id, cards);
     this.checkProgress();
+  }
+
+  // Once per game, a player can trade their whole hand for new cards (before submitting in a round).
+  swapHand(id) {
+    if (this.kind !== 'cards' || this.phase !== 'submitting') throw new GameError('Most nem lehet lapokat cserélni.');
+    const p = this.players.get(id);
+    if (!p) throw new GameError('Ismeretlen játékos.');
+    if (this.round.submissions.has(id)) throw new GameError('Már beadtad a lapjaidat.');
+    if (p.swapped) throw new GameError('Ebben a játékban már cseréltél lapokat.');
+    if (this.whiteDeck.length + this.whiteDiscard.length < HAND_SIZE) {
+      throw new GameError('Nincs elég lap a pakliban a cseréhez.');
+    }
+    // Draw first, discard after: none of the old cards can come straight back.
+    const old = p.hand;
+    p.hand = [];
+    this.refill(p);
+    this.whiteDiscard.push(...old);
+    p.swapped = true;
   }
 
   vote(id, entryId) {
@@ -384,6 +405,7 @@ export class Game {
         name: p.name,
         score: p.score,
         hand: p.hand,
+        canSwap: this.kind === 'cards' && !p.swapped,
         submitted: inRound ? r.submissions.get(id) ?? null : null,
         myEntryId: inRound ? r.entries.find((e) => e.playerId === id)?.id ?? null : null,
         votedFor: inRound ? r.votes.get(id) ?? null : null,

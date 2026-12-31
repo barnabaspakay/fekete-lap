@@ -217,6 +217,9 @@ class Host {
         case 'submit':
           game.submit(requirePlayer(link), msg.cards);
           break;
+        case 'swap':
+          game.swapHand(requirePlayer(link));
+          break;
         case 'vote':
           game.vote(requirePlayer(link), msg.entryId);
           break;
